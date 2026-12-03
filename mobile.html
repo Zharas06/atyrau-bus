@@ -1,0 +1,379 @@
+<!doctype html><html lang="ru"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Атырау Маршруты Mobile</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0B0F14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: full-screen night map, a bottom sheet with parks and routes, a compact route card on top */
+:root{
+  --ink:#0B0F14; --panel:#121823; --panel-2:#1A2230; --line:#263042;
+  --fg:#EEF1F6; --muted:#8D99AE; --dim:#5D687C; --accent:#FFB020;
+  --display:"Montserrat", -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --body:"IBM Plex Sans", -apple-system, system-ui, sans-serif;
+  --st:env(safe-area-inset-top, 0px); --sb:env(safe-area-inset-bottom, 0px);
+  --sl:env(safe-area-inset-left, 0px); --sr:env(safe-area-inset-right, 0px);
+  color-scheme:dark;
+}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--ink);color:var(--fg);font-family:var(--body);font-size:16px;-webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+.app{position:fixed;inset:0;overflow:hidden}
+#m{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+
+/* top card */
+.card{position:absolute;top:calc(var(--st) + 10px);left:calc(max(12px, var(--sl)));right:calc(max(12px, var(--sr)));
+  background:rgba(18,24,35,.94);border:1px solid var(--line);border-radius:18px;padding:12px 14px;display:grid;gap:10px;
+  box-shadow:0 12px 30px rgba(0,0,0,.4);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:3}
+.top{display:flex;gap:12px;align-items:center}
+.badge{font:800 22px/1 var(--display);color:#0B0F14;border-radius:11px;padding:9px 11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctitle{font:700 15px/1.25 var(--display);text-wrap:balance}
+.csub{color:var(--muted);font-size:13px;margin-top:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{font:600 12px var(--display);color:var(--muted);background:var(--panel-2);border-radius:999px;padding:6px 10px;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{all:unset;flex:none;font:800 14px/1 var(--display);color:#0B0F14;border-radius:8px;padding:8px 10px;font-variant-numeric:tabular-nums}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel-2);border:1px solid var(--line);border-radius:11px;
+  padding:9px 13px;font:600 13px var(--display);color:var(--fg);min-height:40px;display:inline-flex;align-items:center}
+.btn:active{transform:scale(.97)}
+
+/* floating fit button */
+.fab{position:absolute;right:calc(max(12px, var(--sr)));z-index:2;width:48px;height:48px;border-radius:14px;background:rgba(18,24,35,.94);
+  border:1px solid var(--line);display:grid;place-items:center;transition:bottom .3s cubic-bezier(.2,.8,.2,1)}
+
+/* bottom sheet */
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;background:var(--panel);border-top:1px solid var(--line);
+  border-radius:22px 22px 0 0;box-shadow:0 -14px 40px rgba(0,0,0,.45);display:flex;flex-direction:column;
+  height:calc(88% - var(--st));transform:translateY(calc(100% - var(--peek)));transition:transform .32s cubic-bezier(.2,.8,.2,1);
+  --peek:calc(196px + var(--sb));padding-left:var(--sl);padding-right:var(--sr)}
+.sheet.open{transform:translateY(0)}
+.sheet.drag{transition:none}
+.grab{padding:10px 0 6px;display:grid;place-items:center;touch-action:none}
+.grab i{width:42px;height:5px;border-radius:3px;background:#3A4760}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+.tabs::-webkit-scrollbar{display:none}
+.tab{all:unset;flex:none;display:flex;gap:8px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--panel-2);
+  border:1px solid var(--line);font:700 14px var(--display);color:var(--muted);min-height:22px}
+.tab .dot{width:10px;height:10px;border-radius:3px}
+.tab b{font-weight:600;color:var(--dim);font-variant-numeric:tabular-nums}
+.tab.on{color:var(--fg);border-color:#475572;background:#202a3b}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;align-items:center}
+.strip::-webkit-scrollbar{display:none}
+.nchip{all:unset;flex:none;min-width:52px;height:44px;box-sizing:border-box;padding:0 10px;border-radius:11px;display:grid;place-items:center;
+  font:800 16px var(--display);font-variant-numeric:tabular-nums;color:#9AA6BA;background:var(--panel-2);border:2px solid transparent}
+.nchip.on{color:#0B0F14}
+.allbtn{all:unset;flex:none;height:44px;box-sizing:border-box;padding:0 14px;border-radius:11px;display:grid;place-items:center;
+  font:700 14px var(--display);color:var(--fg);border:1px solid var(--line)}
+.allbtn.on{background:var(--fg);color:var(--ink)}
+.more{padding:0 16px 8px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px}
+.search{margin:4px 16px 10px;position:relative;display:block}
+.search input{width:100%;box-sizing:border-box;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;color:var(--fg);
+  font:500 16px var(--body);padding:12px 14px 12px 40px;outline:none;-webkit-appearance:none;-webkit-user-select:text;user-select:text}
+.search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);opacity:.6}
+.list{overflow-y:auto;flex:1;min-height:0;padding:0 10px calc(16px + var(--sb));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.r{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:26px 58px 1fr;align-items:center;gap:12px;padding:9px 8px;border-radius:12px;min-height:56px}
+.r:active{background:var(--panel-2)}
+.r.on{background:var(--panel-2)}
+.check{width:24px;height:24px;border-radius:7px;border:2px solid #3A4760;box-sizing:border-box;display:grid;place-items:center}
+.r.on .check{border-color:transparent}
+.check svg{opacity:0} .r.on .check svg{opacity:1}
+.num{font:800 16px/1 var(--display);color:#0B0F14;border-radius:9px;padding:10px 0;text-align:center;font-variant-numeric:tabular-nums}
+.r:not(.on) .num{filter:saturate(.5) brightness(.78)}
+.rname{font-size:15px;color:#C9D1DE;min-width:0;overflow-wrap:anywhere}
+.r.on .rname{color:var(--fg);font-weight:600}
+.empty{color:var(--muted);padding:14px;font-size:15px}
+.note{color:var(--dim);font-size:12px;padding:10px 8px 0}
+
+/* map pieces */
+.casing,.active{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.casing{stroke:#05070A}
+.stop{transform-box:fill-box;transform-origin:center;animation:pop .35s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.tlabel{font-family:var(--display);font-weight:700;fill:#EEF1F6}
+.tbg{fill:rgba(12,16,22,.92);stroke:#263042}
+@media (prefers-reduced-motion: reduce){.stop{animation:none}.sheet,.fab{transition:none}}
+@media (min-width: 700px){ .sheet,.card{max-width:520px;margin:0 auto} .card{left:0;right:0} }
+
+.term{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);border-left:4px solid #5CE07A}
+.term.warn{border-left-color:#FFB020}.term.bad{border-left-color:#FF4D5E}.term.none{border-left-color:#5D687C}
+.term .tl{font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.term .tv{font:800 20px/1.15 var(--display);font-variant-numeric:tabular-nums}
+.term.bad .tv{color:#FF7A88}
+.term .ts{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tlist{display:grid;gap:4px;font-size:13px;font-variant-numeric:tabular-nums;max-height:150px;overflow:auto}
+.tlist div{display:flex;gap:8px;align-items:center}.tlist b{min-width:44px}
+.tlist .x{color:#FF7A88}
+
+.fund{display:grid;gap:8px;padding:10px 12px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);border-left:4px solid #4D8DFF}
+.fund .fl{font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.fund .fv{font:800 20px/1.15 var(--display);font-variant-numeric:tabular-nums}
+.fund .fs{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.fund .yrs{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.fund .yrs b{color:var(--fg);font-weight:700}
+.fund.none{border-left-color:#5D687C}
+.card{max-height:46vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.term .tv,.fund .fv{font-size:18px}
+.tf{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tf .term,.tf .fund{padding:8px 10px;gap:2px;align-content:start}
+.tf .term .tv,.tf .fund .fv{font-size:15px}
+.tf .term .tl,.tf .fund .fl{font-size:10px;letter-spacing:.06em}
+.tf .fund .yrs{display:none}
+.tf .term .ts,.tf .fund .fs{font-size:11px}
+.card .top .badge{font-size:18px;padding:7px 9px}
+</style>
+
+<div class="app">
+  <svg id="m" xmlns="http://www.w3.org/2000/svg" aria-label="Карта маршрутов Атырау">
+    <rect x="-3000" y="-3000" width="7000" height="7000" fill="#0B0F14"/>
+    <image href="map.jpg" x="0" y="0" width="900" height="865" preserveAspectRatio="none"/>
+    <g id="act"></g>
+  </svg>
+
+  <div class="card" id="card"></div>
+
+  <button class="fab" id="fit" type="button" aria-label="Показать выбранные маршруты">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#EEF1F6" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+  </button>
+
+  <section class="sheet" id="sheet" aria-label="Выбор маршрута">
+    <div class="grab" id="grab"><i></i></div>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="strip" id="strip"></div>
+    <div class="more"><span id="hint">Потяните вверх для списка</span><button class="btn" id="clr" type="button">Сбросить</button></div>
+    <label class="search" for="q">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EEF1F6" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" inputmode="search" placeholder="Номер или остановка" autocomplete="off" aria-label="Поиск маршрута">
+    </label>
+    <div class="list" id="list"></div>
+  </section>
+</div>
+
+<script>
+(async function(){
+const NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('m'), act=document.getElementById('act');
+const card=document.getElementById('card'), sheet=document.getElementById('sheet');
+const tabs=document.getElementById('tabs'), strip=document.getElementById('strip'), list=document.getElementById('list');
+const fab=document.getElementById('fit');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let DATA=[];
+try{ DATA=await (await fetch('routes.json')).json(); }catch(e){ card.innerHTML='<div class="ctitle">Не удалось загрузить маршруты</div><div class="csub">Проверьте интернет и обновите страницу.</div>'; return; }
+const ALL=[]; DATA.forEach((c,ci)=>c.routes.forEach((r,ri)=>{r.ci=ci;r.ri=ri;r.carrier=c.name;ALL.push(r);}));
+const byId=id=>ALL.find(r=>r.id===id);
+const haptic=()=>{ try{ navigator.vibrate&&navigator.vibrate(8); }catch(e){} };
+
+/* ---------- visible map area (between the card and the sheet) ---------- */
+function freeArea(){
+  const H=innerHeight, cb=card.getBoundingClientRect().bottom+8;
+  const sheetTop=sheet.classList.contains('open')?H*0.5:sheet.getBoundingClientRect().top;
+  return {top:Math.min(cb,H*0.45), bottom:Math.max(sheetTop-8,H*0.5)};
+}
+function placeFab(){ const st=sheet.getBoundingClientRect().top; fab.style.bottom=(innerHeight-st+12)+'px'; }
+
+/* ---------- view box / gestures ---------- */
+let vb={x:-20,y:-20,w:940,h:905};
+const R=()=>svg.getBoundingClientRect();
+const setVB=()=>{svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`); rescale();};
+const unit=()=>{const r=R(); return Math.max(vb.w/r.width, vb.h/r.height);};
+// fit a box into the free strip of the screen
+function viewFor(b){
+  const r=R(), fa=freeArea(); const fh=Math.max(120,fa.bottom-fa.top), fw=r.width;
+  const s=Math.max(b.w/fw, b.h/fh);                  // map units per px
+  const w=r.width*s, h=r.height*s;
+  const cx=b.x+b.w/2, cy=b.y+b.h/2;
+  const pyc=(fa.top+fa.bottom)/2;                     // screen y where the box centre should sit
+  return {x:cx-w/2, y:cy-pyc*s, w, h};
+}
+let anim=null;
+function flyTo(b,ms=700){
+  const from={...vb}, to=viewFor(b), t0=performance.now(); if(RM) ms=1; cancelAnimationFrame(anim);
+  const step=t=>{let k=Math.min(1,(t-t0)/ms); k=1-Math.pow(1-k,3);
+    vb={x:from.x+(to.x-from.x)*k,y:from.y+(to.y-from.y)*k,w:from.w*Math.pow(to.w/from.w,k),h:from.h*Math.pow(to.h/from.h,k)}; setVB();
+    if(k<1) anim=requestAnimationFrame(step);};
+  anim=requestAnimationFrame(step);
+}
+function zoomAt(f,cx,cy){const r=R(); const px=vb.x+(cx-r.left)/r.width*vb.w, py=vb.y+(cy-r.top)/r.height*vb.h;
+  const nw=Math.min(2600,Math.max(40,vb.w*f)); const k=nw/vb.w; vb={x:px-(px-vb.x)*k,y:py-(py-vb.y)*k,w:nw,h:vb.h*k}; setVB();}
+const ptrs=new Map(); let pinch=null, lastTap=0;
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); cancelAnimationFrame(anim);
+  if(ptrs.size===1){ const now=Date.now(); if(now-lastTap<300){ zoomAt(0.5,e.clientX,e.clientY); lastTap=0; } else lastTap=now; }
+  if(sheet.classList.contains('open')) setOpen(false);});
+svg.addEventListener('pointermove',e=>{ if(!ptrs.has(e.pointerId)) return; const p=ptrs.get(e.pointerId), r=R();
+  if(ptrs.size===1){ vb.x-=(e.clientX-p.x)*vb.w/r.width; vb.y-=(e.clientY-p.y)*vb.h/r.height; setVB(); }
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); if(pinch) zoomAt(pinch/d,(a.x+b.x)/2,(a.y+b.y)/2); pinch=d; lastTap=0; }});
+const up=e=>{ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=null;};
+svg.addEventListener('pointerup',up); svg.addEventListener('pointercancel',up);
+svg.addEventListener('wheel',e=>{e.preventDefault(); zoomAt(Math.exp(e.deltaY*0.0015),e.clientX,e.clientY);},{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());   // stop Safari page zoom
+fab.onclick=()=>{ if(sel.length) flyTo(bboxOf(sel)); };
+
+/* ---------- bottom sheet ---------- */
+function setOpen(o){ sheet.classList.toggle('open',o); document.getElementById('hint').textContent=o?'Нажмите на карту, чтобы свернуть':'Потяните вверх для списка';
+  setTimeout(placeFab,340); }
+(()=>{ const g=document.getElementById('grab'); let y0=null, base=0, moved=0;
+  const peekY=()=>sheet.offsetHeight-parseFloat(getComputedStyle(sheet).getPropertyValue('--peek'))||sheet.offsetHeight-200;
+  g.addEventListener('pointerdown',e=>{g.setPointerCapture(e.pointerId); y0=e.clientY; moved=0; base=sheet.classList.contains('open')?0:(sheet.getBoundingClientRect().top-(innerHeight-sheet.offsetHeight)); sheet.classList.add('drag');});
+  g.addEventListener('pointermove',e=>{ if(y0===null) return; const dy=e.clientY-y0; moved=Math.abs(dy);
+    const y=Math.max(0, base+dy); sheet.style.transform=`translateY(${y}px)`; placeFab(); });
+  const end=e=>{ if(y0===null) return; const dy=e.clientY-y0; sheet.classList.remove('drag'); sheet.style.transform='';
+    if(moved<6) setOpen(!sheet.classList.contains('open')); else setOpen(dy<0); y0=null; };
+  g.addEventListener('pointerup',end); g.addEventListener('pointercancel',end);
+})();
+
+/* ---------- helpers ---------- */
+const el=(t,a={},p)=>{const n=document.createElementNS(NS,t); for(const k in a) n.setAttribute(k,a[k]); if(p) p.appendChild(n); return n;};
+const ptsAttr=p=>p.map(q=>q.join(',')).join(' ');
+function bboxOf(rs){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const r of rs) for(const [x,y] of r.path){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
+  x0=Math.max(x0,-150); y0=Math.max(y0,-200); x1=Math.min(x1,1050); y1=Math.min(y1,1100);
+  const pad=Math.max(18,(x1-x0+y1-y0)*0.05); return {x:x0-pad,y:y0-pad,w:x1-x0+2*pad,h:y1-y0+2*pad};}
+
+/* ---------- selection ---------- */
+let sel=[], park=0;
+const isSel=r=>sel.includes(r);
+function setSelection(rs,{fly=true}={}){
+  const before=new Set(sel); sel=rs.slice();
+  draw(sel.filter(r=>!before.has(r))); renderCard(); renderSheet();
+  if(fly&&sel.length) requestAnimationFrame(()=>flyTo(bboxOf(sel)));
+  try{ history.replaceState(null,'', sel.length?'#r-'+sel.map(r=>r.id).join('-'):location.pathname); }catch(e){}
+}
+const toggle=r=>{haptic(); setSelection(isSel(r)?sel.filter(x=>x!==r):[...sel,r]);};
+const solo=r=>setSelection([r]);
+function toggleAll(ci){haptic(); const rs=DATA[ci].routes; const on=rs.every(isSel);
+  setSelection(on?sel.filter(r=>r.ci!==ci):[...sel.filter(r=>r.ci!==ci),...rs]);}
+document.getElementById('clr').onclick=()=>{haptic(); setSelection([],{fly:false});};
+
+/* ---------- sheet content ---------- */
+function renderTabs(){
+  tabs.innerHTML='';
+  DATA.forEach((c,ci)=>{const b=document.createElement('button'); b.type='button'; b.className='tab'+(ci===park?' on':''); b.setAttribute('role','tab'); b.setAttribute('aria-selected',ci===park);
+    b.innerHTML=`<span class="dot" style="background:${c.color}"></span>${c.name}<b>${c.routes.length}</b>`;
+    b.onclick=()=>{park=ci; renderTabs(); renderSheet(); b.scrollIntoView({inline:'center',block:'nearest',behavior:RM?'auto':'smooth'});};
+    tabs.appendChild(b);});
+}
+function renderSheet(){
+  const c=DATA[park], allOn=c.routes.every(isSel);
+  strip.innerHTML='';
+  const a=document.createElement('button'); a.type='button'; a.className='allbtn'+(allOn?' on':''); a.textContent=allOn?'Все ✓':'Все'; a.setAttribute('aria-pressed',allOn);
+  a.onclick=()=>toggleAll(park); strip.appendChild(a);
+  c.routes.forEach(r=>{const b=document.createElement('button'); b.type='button'; b.className='nchip'+(isSel(r)?' on':''); b.textContent=r.num;
+    b.setAttribute('aria-pressed',isSel(r)); b.setAttribute('aria-label',`Маршрут ${r.num}: ${r.name}`);
+    if(isSel(r)) b.style.background=r.color; else b.style.borderColor=r.color+'55';
+    b.onclick=()=>toggle(r); strip.appendChild(b);});
+  buildList(document.getElementById('q').value);
+}
+function buildList(filter){
+  const q=(filter||'').trim().toLowerCase().replace(/а/g,'a');
+  const rs=q?ALL.filter(r=>r.id.toLowerCase().startsWith(q)||r.name.toLowerCase().replace(/а/g,'a').includes(q)):DATA[park].routes;
+  list.innerHTML='';
+  if(!rs.length){ list.innerHTML=`<div class="empty">Ничего не найдено. Попробуйте номер, например 12 или 58А.</div>`; return; }
+  rs.forEach(r=>{const b=document.createElement('button'); b.type='button'; b.className='r'+(isSel(r)?' on':''); b.setAttribute('role','checkbox'); b.setAttribute('aria-checked',isSel(r));
+    b.innerHTML=`<span class="check" style="background:${isSel(r)?r.color:'transparent'}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0B0F14" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span>
+      <span class="num" style="background:${r.color}">${r.num}</span><span class="rname">${r.from} — ${r.to}${r.loop?' — '+r.from:''}${q?`<br><span style="color:var(--dim);font-size:13px">${r.carrier}</span>`:''}</span>`;
+    b.onclick=()=>toggle(r); list.appendChild(b);});
+  const n=document.createElement('div'); n.className='note'; n.textContent='Линии построены по официальным схемам «Смарт Атырау» и выровнены по улицам. На окраинах и в посёлках положение приблизительное.'; list.appendChild(n);
+}
+document.getElementById('q').addEventListener('input',e=>buildList(e.target.value));
+document.getElementById('q').addEventListener('focus',()=>setOpen(true));
+
+/* ---------- drawing ---------- */
+let stopEls=[], labelEls=[], lineEls=[];
+function rescale(){
+  const u=unit(), many=sel.length>1;
+  lineEls.forEach(([c,l])=>{c.setAttribute('stroke-width',(many?6.5:9)*u); l.setAttribute('stroke-width',(many?3.8:5.5)*u);});
+  stopEls.forEach(([a,b])=>{a.setAttribute('r',(many?4.6:6.5)*u); b.setAttribute('r',(many?2.3:3.4)*u);});
+  labelEls.forEach(g=>{const fs=13*u, t=g.querySelector('text'), bg=g.querySelector('rect'), [x,y]=g.dataset.p.split(',').map(Number);
+    t.setAttribute('font-size',fs); const w=t.getComputedTextLength()+16*u;
+    let dir=g.dataset.dir==='l'?-1:1; const r=R(); const sx=(x-vb.x)/vb.w*r.width;
+    if(dir>0 && sx+(w/u)+24>r.width) dir=-1; if(dir<0 && sx-(w/u)-24<0) dir=1;     // keep labels on screen
+    const bx=dir>0?x+14*u:x-14*u-w; bg.setAttribute('x',bx); bg.setAttribute('y',y-12*u); bg.setAttribute('width',w); bg.setAttribute('height',24*u); bg.setAttribute('rx',8*u); bg.setAttribute('stroke-width',u);
+    t.setAttribute('x',bx+8*u); t.setAttribute('y',y+fs*0.36);
+    g.querySelectorAll('circle').forEach((c,i)=>c.setAttribute('r',(i?6:10)*u));});
+}
+function draw(fresh){
+  act.innerHTML=''; stopEls=[]; labelEls=[]; lineEls=[];
+  const single=sel.length===1, dur=RM?0:1200;
+  sel.forEach(r=>{const P=ptsAttr(r.path);
+    const c=el('polyline',{points:P,class:'casing'},act), l=el('polyline',{points:P,class:'active',stroke:r.color},act); lineEls.push([c,l]);
+    if(fresh.includes(r)&&dur){const len=l.getTotalLength(); [c,l].forEach(n=>{n.style.strokeDasharray=len; n.style.strokeDashoffset=len;});
+      requestAnimationFrame(()=>requestAnimationFrame(()=>[c,l].forEach(n=>{n.style.transition=`stroke-dashoffset ${dur}ms cubic-bezier(.45,0,.2,1) 250ms`; n.style.strokeDashoffset=0;})));}});
+  sel.forEach(r=>{const isNew=fresh.includes(r)&&dur;
+    if(sel.length<=6){ const sg=el('g',{},act);
+      r.pts.forEach((p,i)=>{const d=isNew?250+dur+i*(450/Math.max(1,r.pts.length)):0;
+        const a=el('circle',{cx:p[0],cy:p[1],fill:r.color,class:isNew?'stop':''},sg), b=el('circle',{cx:p[0],cy:p[1],fill:'#F7F8FA',class:isNew?'stop':''},sg);
+        a.style.animationDelay=b.style.animationDelay=d+'ms'; stopEls.push([a,b]);}); }
+    if(!single && sel.length>4) return;
+    const a=r.path[0], b=r.loop?r.turn:r.path[r.path.length-1];
+    const names=r.loop?[r.from,r.to]:((r.labels&&r.labels[0])?r.labels:[r.from,r.to]);
+    [a,b].forEach((p,i)=>{const g=el('g',{class:isNew?'stop':''},act); g.style.animationDelay=(isNew?250+dur+250:0)+'ms';
+      g.dataset.p=p.join(','); g.dataset.dir=(p[0]>=(a[0]+b[0])/2)?'r':'l'; if(Math.abs(a[0]-b[0])<40) g.dataset.dir=i?'r':'l';
+      el('circle',{cx:p[0],cy:p[1],fill:'#F7F8FA'},g); el('circle',{cx:p[0],cy:p[1],fill:r.color},g); el('rect',{class:'tbg'},g);
+      el('text',{class:'tlabel'},g).textContent=(single?'':'№'+r.num+' · ')+names[i]+(r.loop&&i===0?' (начало и конец)':''); labelEls.push(g);});
+  });
+  rescale();
+}
+
+/* ---------- card ---------- */
+function term(r){
+  if(!r.valid) return {txt:'нет данных', cls:'none', left:''};
+  const [d,m,y]=r.valid.split('.').map(Number); const end=new Date(y,m-1,d), now=new Date();
+  const days=Math.round((end-now)/864e5);
+  if(days<0) return {txt:'до '+r.valid, cls:'bad', left:'истёк'};
+  if(days<365) return {txt:'до '+r.valid, cls:'warn', left:'осталось '+(days<62?days+' дн.':Math.round(days/30.4)+' мес.')};
+  const yrs=Math.floor(days/365.25), mo=Math.round((days-yrs*365.25)/30.4);
+  return {txt:'до '+r.valid, cls:'ok', left:'осталось '+yrs+' '+(yrs%10===1&&yrs%100!==11?'год':(yrs%10>=2&&yrs%10<=4&&(yrs%100<12||yrs%100>14)?'года':'лет'))+(mo?' '+mo+' мес.':'')};
+}
+
+const money=n=>Math.round(n).toLocaleString('ru-RU').replace(/,/g,' ')+' ₸';
+const mln=n=>(n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн ₸';
+function fundBlock(r){
+  if(!r.fund) return `<div class="fund none"><div class="fl">Выделено на 2026 год</div><div class="fs">нет данных в таблице 2026 года</div></div>`;
+  const f=r.fund;
+  return `<div class="fund"><div><div class="fl">Выделено на 2026 год</div><div class="fv">${money(f.y[0])}</div>
+    <div class="fs">тариф ${f.tariff.toLocaleString('ru-RU',{minimumFractionDigits:2})} ₸ за 1 км · проезд ${f.fare} ₸</div></div>
+    <div class="yrs"><span>2027: <b>${mln(f.y[1])}</b></span><span>2028: <b>${mln(f.y[2])}</b></span><span>за 3 года: <b>${mln(f.y[0]+f.y[1]+f.y[2])}</b></span></div></div>`;
+}
+function fundSum(rs){
+  const w=rs.filter(r=>r.fund), y=[0,1,2].map(k=>w.reduce((s,r)=>s+r.fund.y[k],0)), miss=rs.filter(r=>!r.fund).map(r=>'№'+r.num);
+  if(!w.length) return '';
+  return `<div class="fund"><div><div class="fl">Выделено на 2026 год, всего</div><div class="fv">${money(y[0])}</div>
+    ${miss.length?`<div class="fs">без данных: ${miss.join(', ')}</div>`:''}</div>
+    <div class="yrs"><span>2027: <b>${mln(y[1])}</b></span><span>2028: <b>${mln(y[2])}</b></span><span>за 3 года: <b>${mln(y[0]+y[1]+y[2])}</b></span></div></div>`;
+}
+function termBlock(r){ const t=term(r);
+  return `<div class="term ${t.cls}"><div class="tl">Срок действия</div><div class="tv">${t.txt}</div>
+    <div class="ts">${r.issued?'выдано '+r.issued:''}${t.left?(r.issued?' · ':'')+t.left:''}</div></div>`; }
+
+function renderCard(){
+  if(!sel.length){ card.innerHTML=`<div class="ctitle">Выберите маршрут</div><div class="csub">Внизу выберите автопарк и нажмите на номер. Можно выбрать несколько.</div>`; return; }
+  if(sel.length===1){ const r=sel[0], n=DATA[r.ci].routes.length;
+    card.innerHTML=`<div class="tf">`+termBlock(r)+fundBlock(r)+`</div>`+`<div class="top"><div class="badge" style="background:${r.color}">№${r.num}</div><div style="min-width:0">
+      <div class="ctitle">${r.from} — ${r.to}${r.loop?' — '+r.from:''}</div><div class="csub">${/^ИП/.test(r.carrier)?r.carrier:'ТОО «'+r.carrier+'»'}${r.loop?' · кольцевой':''}</div></div></div>
+      <div class="row"><span class="pill">${r.stops} остановок</span><span class="pill">${r.ri+1} из ${n} в парке</span></div>`;
+    return; }
+  const cis=[...new Set(sel.map(r=>r.ci))];
+  const sub=cis.length===1?(DATA[cis[0]].routes.every(isSel)?`Весь автопарк «${DATA[cis[0]].name}»`:`ТОО «${DATA[cis[0]].name}»`):`${cis.length} автопарка`;
+  card.innerHTML=`<div><div class="ctitle">Выбрано маршрутов: ${sel.length}</div><div class="csub">${sub} · ${sel.reduce((s,r)=>s+r.stops,0)} остановок</div></div>
+    ${fundSum(sel)}
+    ${sel.length<=6?`<div class="tlist">${sel.map(r=>{const t=term(r);return `<div><b style="color:${r.color}">№${r.num}</b><span class="${t.cls==='bad'?'x':''}">срок ${t.txt}${r.fund?' · '+mln(r.fund.y[0]):''}</span></div>`}).join('')}</div>`:''}<div class="chips">${sel.map(r=>`<button class="chip" type="button" data-id="${r.id}" style="background:${r.color}" aria-label="Открыть только маршрут ${r.num}">${r.num}</button>`).join('')}</div>`;
+  card.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{haptic(); solo(byId(b.dataset.id));});
+}
+
+/* ---------- start ---------- */
+function fromHash(){ const m=/^#r-([0-9A-Za-z-]+)$/.exec(location.hash); if(!m) return null; const rs=m[1].split('-').map(byId).filter(Boolean); return rs.length?rs:null; }
+setVB();
+const first=fromHash()||[DATA[0].routes[0]];
+park=first[0].ci; renderTabs();
+setSelection(first,{fly:false});
+requestAnimationFrame(()=>{ vb=viewFor(bboxOf(first)); setVB(); placeFab();
+  const t=tabs.children[park]; if(t) t.scrollIntoView({inline:'center',block:'nearest'}); });
+addEventListener('hashchange',()=>{const rs=fromHash(); if(rs && rs.map(r=>r.id).join()!==sel.map(r=>r.id).join()){ park=rs[0].ci; renderTabs(); setSelection(rs);} });
+addEventListener('resize',()=>{ placeFab(); if(sel.length) { vb=viewFor(bboxOf(sel)); setVB(); } });
+})();
+</script>
+
+</body></html>

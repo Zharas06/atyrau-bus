@@ -1,0 +1,403 @@
+<!doctype html><html lang="ru"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script>
+// phones open the mobile version; ?desktop=1 keeps the full page
+if(!/[?&]desktop=1/.test(location.search) && (matchMedia('(max-width: 820px)').matches || /iPhone|Android.+Mobile/.test(navigator.userAgent)))
+  location.replace('mobile.html'+location.hash);
+</script></head><body>
+<title>Атырау Маршруттары</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: route picker on the left (bottom sheet on phones), the night map fills the rest */
+:root{
+  --ink:#0B0F14; --panel:#121823; --panel-2:#1A2230; --line:#263042;
+  --fg:#EEF1F6; --muted:#8D99AE; --dim:#5D687C; --accent:#FFB020;
+  --display:"Montserrat", "Segoe UI", system-ui, sans-serif;
+  --body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--ink);color:var(--fg);font-family:var(--body);font-size:15px;overflow:hidden}
+.app{display:grid;grid-template-columns:350px 1fr;height:100%;
+  padding-left:max(0px, env(safe-area-inset-left, 0px));padding-right:max(0px, env(safe-area-inset-right, 0px))}
+.app.wide{grid-template-columns:0 1fr}
+.app.wide aside{visibility:hidden}
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.head{padding:20px 20px 12px;display:grid;gap:4px}
+.eyebrow{font:600 11px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h1{margin:0;font:800 24px/1.15 var(--display);text-wrap:balance}
+.totals{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.search{margin:6px 20px 10px;position:relative;display:block}
+.search input{width:100%;box-sizing:border-box;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;
+  color:var(--fg);font:500 15px var(--body);padding:11px 14px 11px 40px;outline:none}
+.search input:focus-visible{border-color:var(--accent)}
+.search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);opacity:.6}
+.list{overflow-y:auto;padding:0 10px 16px;flex:1;min-height:0}
+.carrier{border-radius:14px;margin-bottom:4px}
+.chead{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding-right:4px}
+.ctoggle{all:unset;box-sizing:border-box;display:grid;grid-template-columns:12px 1fr auto;align-items:center;gap:11px;
+  padding:12px 10px;border-radius:12px;cursor:pointer;min-width:0}
+.ctoggle:hover{background:var(--panel-2)}
+.ctoggle:focus-visible,.all:focus-visible,.r:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.dot{width:12px;height:12px;border-radius:4px}
+.cname{font:700 15px var(--display);min-width:0;overflow-wrap:anywhere}
+.ccount{font:600 13px var(--display);color:var(--muted);font-variant-numeric:tabular-nums}
+.chev{transition:transform .25s;opacity:.6}
+.carrier.open .chev{transform:rotate(90deg)}
+.all{all:unset;box-sizing:border-box;cursor:pointer;font:700 12px var(--display);padding:7px 10px;border-radius:9px;
+  border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.all:hover{color:var(--fg);border-color:#3A4760}
+.all.on{background:var(--fg);color:var(--ink);border-color:var(--fg)}
+.routes{display:none;padding:2px 4px 10px;gap:4px;flex-direction:column}
+.carrier.open .routes{display:flex}
+.r{all:unset;box-sizing:border-box;display:grid;grid-template-columns:22px 56px 1fr;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;cursor:pointer}
+.r:hover{background:var(--panel-2)}
+.r.on{background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line)}
+.check{width:20px;height:20px;border-radius:6px;border:2px solid #3A4760;box-sizing:border-box;display:grid;place-items:center}
+.r.on .check{border-color:transparent}
+.check svg{opacity:0}
+.r.on .check svg{opacity:1}
+.num{font:800 15px/1 var(--display);color:#0B0F14;border-radius:8px;padding:8px 0;text-align:center;font-variant-numeric:tabular-nums}
+.r:not(.on) .num{filter:saturate(.55) brightness(.8)}
+.rname{font-size:14px;color:#C9D1DE;min-width:0;overflow-wrap:anywhere}
+.r.on .rname{color:var(--fg);font-weight:600}
+.empty{color:var(--muted);padding:12px;font-size:14px}
+.note{padding:12px 20px 16px;color:var(--dim);font-size:12px;border-top:1px solid var(--line)}
+
+.map{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--ink);touch-action:none;cursor:grab}
+.map.drag{cursor:grabbing}
+svg#m{width:100%;height:100%;display:block}
+.card{position:absolute;left:18px;top:18px;max-width:min(460px, calc(100% - 110px));
+  background:rgba(18,24,35,.94);border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:grid;gap:12px;
+  box-shadow:0 18px 40px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+.card .top{display:flex;gap:14px;align-items:center}
+.badge{font:800 26px/1 var(--display);color:#0B0F14;border-radius:12px;padding:10px 14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctitle{font:700 17px/1.25 var(--display);text-wrap:balance}
+.csub{color:var(--muted);font-size:13px;margin-top:3px}
+.facts{display:flex;gap:22px;flex-wrap:wrap}
+.fact b{display:block;font:800 22px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.fact span{font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{all:unset;cursor:pointer;font:800 14px/1 var(--display);color:#0B0F14;border-radius:8px;padding:7px 10px;font-variant-numeric:tabular-nums}
+.chip:focus-visible{outline:2px solid #fff}
+.nav{display:flex;gap:8px;flex-wrap:wrap}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;
+  padding:8px 12px;font:600 13px var(--display);color:var(--fg)}
+.btn:hover{border-color:#3A4760}
+.btn:focus-visible{outline:2px solid var(--accent)}
+.zoom{position:absolute;right:18px;bottom:18px;display:grid;gap:6px}
+.zoom .btn{width:42px;height:42px;display:grid;place-items:center;padding:0;font-size:20px}
+.side{position:absolute;right:18px;top:18px;display:grid;gap:6px;justify-items:end}
+.legend{display:flex;gap:8px;align-items:center;background:rgba(18,24,35,.9);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--accent)}
+
+.base-line{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;opacity:.25;cursor:pointer;transition:opacity .2s}
+.base-line:hover{opacity:.7}
+.casing,.active{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.casing{stroke:#05070A}
+.stop{transform-box:fill-box;transform-origin:center;animation:pop .35s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.tlabel{font-family:var(--display);font-weight:700;fill:#EEF1F6}
+.tbg{fill:rgba(12,16,22,.92);stroke:#263042}
+@media (prefers-reduced-motion: reduce){.stop{animation:none}}
+
+@media (max-width: 820px){
+  .app,.app.wide{grid-template-columns:1fr;grid-template-rows:58% 42%}
+  .app.wide aside{visibility:visible}
+  .map{grid-row:1}
+  aside{grid-row:2;border-right:0;border-top:1px solid var(--line)}
+  .head{padding:12px 16px 6px} h1{font-size:19px}
+  .search{margin:4px 16px 8px}
+  .list{padding:0 8px 12px}
+  .note,#hide{display:none}
+  .card{top:10px;left:10px;right:10px;max-width:none;padding:12px 14px;gap:8px}
+  .badge{font-size:20px;padding:8px 10px}
+  .ctitle{font-size:15px}
+  .facts{gap:16px} .fact b{font-size:18px}
+  .side{display:none}
+  .zoom{bottom:12px;right:12px}
+}
+
+.term{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);border-left:4px solid #5CE07A}
+.term.warn{border-left-color:#FFB020}.term.bad{border-left-color:#FF4D5E}.term.none{border-left-color:#5D687C}
+.term .tl{font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.term .tv{font:800 20px/1.15 var(--display);font-variant-numeric:tabular-nums}
+.term.bad .tv{color:#FF7A88}
+.term .ts{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tlist{display:grid;gap:4px;font-size:13px;font-variant-numeric:tabular-nums;max-height:150px;overflow:auto}
+.tlist div{display:flex;gap:8px;align-items:center}.tlist b{min-width:44px}
+.tlist .x{color:#FF7A88}
+
+.fund{display:grid;gap:8px;padding:10px 12px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);border-left:4px solid #4D8DFF}
+.fund .fl{font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.fund .fv{font:800 20px/1.15 var(--display);font-variant-numeric:tabular-nums}
+.fund .fs{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.fund .yrs{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.fund .yrs b{color:var(--fg);font-weight:700}
+.fund.none{border-left-color:#5D687C}
+.card{max-height:calc(100% - 110px);overflow:auto}
+</style>
+
+<div class="app" id="app">
+  <aside>
+    <div class="head">
+      <div class="eyebrow">Атырау · қоғамдық көлік</div>
+      <h1>Маршруты автобусов</h1>
+      <div class="totals">7 перевозчиков · 39 маршрутов · 310 автобусов</div>
+    </div>
+    <label class="search" for="q">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EEF1F6" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Номер маршрута или остановка" autocomplete="off" aria-label="Поиск маршрута">
+    </label>
+    <div class="list" id="list"></div>
+    <div class="note">Отметьте один или несколько маршрутов, «Все» показывает весь автопарк. Линии построены по официальным схемам «Смарт Атырау» и выровнены по улицам; на окраинах и в посёлках положение приблизительное.</div>
+  </aside>
+
+  <div class="map" id="mapwrap">
+    <svg id="m" xmlns="http://www.w3.org/2000/svg" aria-label="Карта маршрутов Атырау">
+      <rect x="-3000" y="-3000" width="7000" height="7000" fill="#0B0F14"/>
+      <image href="map.jpg" x="0" y="0" width="900" height="865" preserveAspectRatio="none"/>
+      <g id="others"></g>
+      <g id="act"></g>
+    </svg>
+    <div class="card" id="card" hidden></div>
+    <div class="side">
+      <button class="btn" id="hide" type="button">Скрыть список</button>
+      <div class="legend"><i></i>остановка · при выборе 7+ маршрутов скрыты</div>
+    </div>
+    <div class="zoom">
+      <button class="btn" id="zin" type="button" aria-label="Приблизить">+</button>
+      <button class="btn" id="zout" type="button" aria-label="Отдалить">−</button>
+      <button class="btn" id="zfit" type="button" aria-label="Показать выбранные маршруты"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EEF1F6" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<script>
+(async function(){
+const NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('m'), wrap=document.getElementById('mapwrap');
+const others=document.getElementById('others'), act=document.getElementById('act');
+const list=document.getElementById('list'), card=document.getElementById('card');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let DATA=[];
+try{ DATA=await (await fetch('routes.json')).json(); }catch(e){ list.innerHTML='<div class="empty">Не удалось загрузить данные маршрутов. Обновите страницу.</div>'; return; }
+const ALL=[]; DATA.forEach((c,ci)=>c.routes.forEach((r,ri)=>{r.ci=ci;r.ri=ri;r.carrier=c.name;ALL.push(r);}));
+const byId=id=>ALL.find(r=>r.id===id);
+
+/* ---------- view box / pan & zoom ---------- */
+let vb={x:-20,y:-20,w:940,h:905};
+const setVB=()=>{svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`); rescale();};
+const unit=()=>{const r=svg.getBoundingClientRect(); return Math.max(vb.w/r.width, vb.h/r.height);};
+function aspectFit(b){const r=svg.getBoundingClientRect(); const ar=r.width/Math.max(1,r.height); let {x,y,w,h}=b;
+  if(w/h>ar){const nh=w/ar; y-=(nh-h)/2; h=nh;} else {const nw=h*ar; x-=(nw-w)/2; w=nw;} return {x,y,w,h};}
+let anim=null;
+function flyTo(target,ms=750){
+  const from={...vb}, to=aspectFit(target), t0=performance.now(); if(RM) ms=1;
+  cancelAnimationFrame(anim);
+  const step=t=>{let k=Math.min(1,(t-t0)/ms); k=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+    vb={x:from.x+(to.x-from.x)*k,y:from.y+(to.y-from.y)*k,w:from.w*Math.pow(to.w/from.w,k),h:from.h*Math.pow(to.h/from.h,k)}; setVB();
+    if(k<1) anim=requestAnimationFrame(step);};
+  anim=requestAnimationFrame(step);
+}
+function zoomAt(f,cx,cy){const r=svg.getBoundingClientRect(); const px=vb.x+(cx-r.left)/r.width*vb.w, py=vb.y+(cy-r.top)/r.height*vb.h;
+  const nw=Math.min(2600,Math.max(50,vb.w*f)); const k=nw/vb.w; vb={x:px-(px-vb.x)*k,y:py-(py-vb.y)*k,w:nw,h:vb.h*k}; setVB();}
+svg.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(anim);zoomAt(Math.exp(e.deltaY*0.0015),e.clientX,e.clientY);},{passive:false});
+const ptrs=new Map(); let pinch=null, moved=0;
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;cancelAnimationFrame(anim);wrap.classList.add('drag');});
+svg.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId)) return; const p=ptrs.get(e.pointerId); const r=svg.getBoundingClientRect();
+  if(ptrs.size===1){const dx=e.clientX-p.x, dy=e.clientY-p.y; moved+=Math.abs(dx)+Math.abs(dy);
+    vb.x-=dx*vb.w/r.width; vb.y-=dy*vb.h/r.height; setVB();}
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(pinch) zoomAt(pinch/d,(a.x+b.x)/2,(a.y+b.y)/2); pinch=d; moved+=10;}
+});
+const up=e=>{ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=null; if(!ptrs.size) wrap.classList.remove('drag');};
+svg.addEventListener('pointerup',up); svg.addEventListener('pointercancel',up);
+const mid=()=>{const r=svg.getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2];};
+document.getElementById('zin').onclick=()=>zoomAt(0.7,...mid());
+document.getElementById('zout').onclick=()=>zoomAt(1.4,...mid());
+document.getElementById('zfit').onclick=()=>{ if(sel.length) flyTo(bboxOf(sel)); };
+document.getElementById('hide').onclick=e=>{const a=document.getElementById('app'); a.classList.toggle('wide');
+  e.target.textContent=a.classList.contains('wide')?'Показать список':'Скрыть список'; setTimeout(()=>{vb=aspectFit(vb);setVB();},30);};
+
+/* ---------- helpers ---------- */
+const el=(t,a={},p)=>{const n=document.createElementNS(NS,t); for(const k in a) n.setAttribute(k,a[k]); if(p) p.appendChild(n); return n;};
+const ptsAttr=p=>p.map(q=>q.join(',')).join(' ');
+function bboxOf(rs){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const r of rs) for(const [x,y] of r.path){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
+  // keep far-away villages from shrinking the city to a dot
+  x0=Math.max(x0,-150); y0=Math.max(y0,-200); x1=Math.min(x1,1050); y1=Math.min(y1,1100);
+  const pad=Math.max(25,(x1-x0+y1-y0)*0.06); const phone=innerWidth<=820; const top=phone?0.5:0.22;
+  const w=x1-x0+2*pad, h=y1-y0+2*pad; return {x:x0-pad, y:y0-pad-h*top, w, h:h*(1+top)};}
+
+/* ---------- selection ---------- */
+let sel=[];            // selected routes, in the order they were picked
+const isSel=r=>sel.includes(r);
+function setSelection(rs,{fly=true,animateNew=true}={}){
+  const before=new Set(sel); sel=rs.slice();
+  draw(animateNew?sel.filter(r=>!before.has(r)):[]);
+  renderCard(); syncList();
+  if(fly&&sel.length) flyTo(bboxOf(sel));
+  try{ history.replaceState(null,'', sel.length?'#r-'+sel.map(r=>r.id).join('-'):location.pathname); }catch(e){}
+}
+const toggle=r=>setSelection(isSel(r)?sel.filter(x=>x!==r):[...sel,r]);
+const solo=r=>setSelection([r]);
+function toggleCarrier(ci){const rs=DATA[ci].routes; const allOn=rs.every(isSel);
+  setSelection(allOn?sel.filter(r=>r.ci!==ci):[...sel.filter(r=>r.ci!==ci),...rs]);}
+
+/* ---------- sidebar ---------- */
+const openC=new Set();
+function buildList(filter=''){
+  list.innerHTML=''; const q=filter.trim().toLowerCase().replace(/а/g,'a'); let shown=0;
+  DATA.forEach((c,ci)=>{
+    const rs=c.routes.filter(r=>!q || r.id.toLowerCase()===q || r.id.toLowerCase().startsWith(q) || r.name.toLowerCase().replace(/а/g,'a').includes(q));
+    if(!rs.length) return; shown+=rs.length;
+    const box=document.createElement('div'); box.className='carrier'+((q||openC.has(ci))?' open':''); box.dataset.ci=ci;
+    box.innerHTML=`<div class="chead"><button type="button" class="ctoggle" aria-expanded="${box.classList.contains('open')}"><span class="dot" style="background:${c.color}"></span><span class="cname">${c.name}</span><span class="ccount">${c.routes.length}</span></button>
+      <button type="button" class="all" aria-pressed="false">Все</button></div><div class="routes"></div>`;
+    const head=box.querySelector('.ctoggle');
+    head.onclick=()=>{box.classList.toggle('open'); const o=box.classList.contains('open'); o?openC.add(ci):openC.delete(ci); head.setAttribute('aria-expanded',o);};
+    box.querySelector('.all').onclick=()=>{openC.add(ci); box.classList.add('open'); toggleCarrier(ci);};
+    const holder=box.querySelector('.routes');
+    rs.forEach(r=>{const b=document.createElement('button'); b.type='button'; b.className='r'; b.dataset.id=r.id; b.setAttribute('role','checkbox');
+      b.innerHTML=`<span class="check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0F14" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span><span class="num" style="background:${r.color}">${r.num}</span><span class="rname">${r.from} — ${r.to}${r.loop?' — '+r.from:''}</span>`;
+      b.onclick=()=>toggle(r); holder.appendChild(b);});
+    list.appendChild(box);
+  });
+  if(!shown) list.innerHTML=`<div class="empty">Маршрут «${filter}» не найден. Попробуйте номер, например 12 или 58А.</div>`;
+  syncList();
+}
+function syncList(){
+  list.querySelectorAll('.r').forEach(n=>{const r=byId(n.dataset.id); const on=isSel(r); n.classList.toggle('on',on); n.setAttribute('aria-checked',on);
+    n.querySelector('.check').style.background=on?r.color:'transparent';});
+  list.querySelectorAll('.carrier').forEach(b=>{const c=DATA[+b.dataset.ci]; const on=c.routes.every(isSel); const a=b.querySelector('.all');
+    a.classList.toggle('on',on); a.setAttribute('aria-pressed',on); a.textContent=on?'Все ✓':'Все';});
+}
+document.getElementById('q').addEventListener('input',e=>buildList(e.target.value));
+
+/* ---------- drawing ---------- */
+let stopEls=[], labelEls=[], lineEls=[];
+function rescale(){
+  const u=unit(), many=sel.length>1;
+  lineEls.forEach(([c,l])=>{c.setAttribute('stroke-width',(many?6.5:9)*u); l.setAttribute('stroke-width',(many?3.8:5.5)*u);});
+  stopEls.forEach(([c1,c2])=>{c1.setAttribute('r',(many?4.6:6.5)*u); c2.setAttribute('r',(many?2.3:3.4)*u);});
+  labelEls.forEach(g=>{const fs=13*u; const t=g.querySelector('text'), bg=g.querySelector('rect'), [x,y]=g.dataset.p.split(',').map(Number);
+    const dir=g.dataset.dir==='l'?-1:1;
+    t.setAttribute('font-size',fs); const w=t.getComputedTextLength()+16*u;
+    const bx=dir>0?x+14*u:x-14*u-w; bg.setAttribute('x',bx); bg.setAttribute('y',y-12*u); bg.setAttribute('width',w); bg.setAttribute('height',24*u); bg.setAttribute('rx',8*u); bg.setAttribute('stroke-width',u);
+    t.setAttribute('x',bx+8*u); t.setAttribute('y',y+fs*0.36);
+    g.querySelectorAll('circle').forEach((c,i)=>c.setAttribute('r',(i?6:10)*u));});
+}
+function draw(fresh){
+  act.innerHTML=''; others.innerHTML=''; stopEls=[]; labelEls=[]; lineEls=[];
+  // only the selected routes are drawn
+  const single=sel.length===1;
+  const dur=RM?0:1300;
+  sel.forEach((r,k)=>{
+    const P=ptsAttr(r.path);
+    const c=el('polyline',{points:P,class:'casing'},act), l=el('polyline',{points:P,class:'active',stroke:r.color},act);
+    lineEls.push([c,l]);
+    const isNew=fresh.includes(r);
+    if(isNew&&dur){const len=l.getTotalLength();
+      [c,l].forEach(n=>{n.style.strokeDasharray=len; n.style.strokeDashoffset=len;});
+      requestAnimationFrame(()=>requestAnimationFrame(()=>[c,l].forEach(n=>{n.style.transition=`stroke-dashoffset ${dur}ms cubic-bezier(.45,0,.2,1) 200ms`; n.style.strokeDashoffset=0;})));}
+  });
+  // stops and terminals above all lines
+  sel.forEach(r=>{
+    const isNew=fresh.includes(r)&&dur;
+    const sg=el('g',{},act);
+    if(sel.length>6) return;                     // a whole park: lines only, stops would turn into noise
+    r.pts.forEach((p,i)=>{const d=isNew?200+dur+i*(450/Math.max(1,r.pts.length)):0;
+      const c1=el('circle',{cx:p[0],cy:p[1],fill:r.color,class:isNew?'stop':''},sg), c2=el('circle',{cx:p[0],cy:p[1],fill:'#F7F8FA',class:isNew?'stop':''},sg);
+      c1.style.animationDelay=c2.style.animationDelay=d+'ms'; stopEls.push([c1,c2]);});
+    if(!single && sel.length>6) return;           // many routes: terminals would clutter the map
+    const a=r.path[0], b=r.loop?r.turn:r.path[r.path.length-1];
+    const names=r.loop?[r.from, r.to]:((r.labels&&r.labels[0])?r.labels:[r.from,r.to]);
+    const pts=r.loop?[a,b]:[a,b];
+    pts.forEach((p,i)=>{const g=el('g',{class:isNew?'stop':''},act); g.style.animationDelay=(isNew?200+dur+250:0)+'ms';
+      g.dataset.p=p.join(','); g.dataset.dir=(p[0]>=(a[0]+b[0])/2)?'r':'l';
+      if(Math.abs(a[0]-b[0])<40) g.dataset.dir=i?'r':'l';
+      el('circle',{cx:p[0],cy:p[1],fill:'#F7F8FA'},g); el('circle',{cx:p[0],cy:p[1],fill:r.color},g);
+      el('rect',{class:'tbg'},g); const t=el('text',{class:'tlabel'},g);
+      t.textContent=(single?'':'№'+r.num+' · ')+names[i]+(r.loop&&i===0?' (начало и конец)':''); labelEls.push(g);});
+  });
+  rescale();
+}
+
+/* ---------- info card ---------- */
+function term(r){
+  if(!r.valid) return {txt:'нет данных', cls:'none', left:''};
+  const [d,m,y]=r.valid.split('.').map(Number); const end=new Date(y,m-1,d), now=new Date();
+  const days=Math.round((end-now)/864e5);
+  if(days<0) return {txt:'до '+r.valid, cls:'bad', left:'истёк'};
+  if(days<365) return {txt:'до '+r.valid, cls:'warn', left:'осталось '+(days<62?days+' дн.':Math.round(days/30.4)+' мес.')};
+  const yrs=Math.floor(days/365.25), mo=Math.round((days-yrs*365.25)/30.4);
+  return {txt:'до '+r.valid, cls:'ok', left:'осталось '+yrs+' '+(yrs%10===1&&yrs%100!==11?'год':(yrs%10>=2&&yrs%10<=4&&(yrs%100<12||yrs%100>14)?'года':'лет'))+(mo?' '+mo+' мес.':'')};
+}
+
+const money=n=>Math.round(n).toLocaleString('ru-RU').replace(/,/g,' ')+' ₸';
+const mln=n=>(n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн ₸';
+function fundBlock(r){
+  if(!r.fund) return `<div class="fund none"><div class="fl">Выделено на 2026 год</div><div class="fs">нет данных в таблице 2026 года</div></div>`;
+  const f=r.fund;
+  return `<div class="fund"><div><div class="fl">Выделено на 2026 год</div><div class="fv">${money(f.y[0])}</div>
+    <div class="fs">тариф ${f.tariff.toLocaleString('ru-RU',{minimumFractionDigits:2})} ₸ за 1 км · проезд ${f.fare} ₸</div></div>
+    <div class="yrs"><span>2027: <b>${mln(f.y[1])}</b></span><span>2028: <b>${mln(f.y[2])}</b></span><span>за 3 года: <b>${mln(f.y[0]+f.y[1]+f.y[2])}</b></span></div></div>`;
+}
+function fundSum(rs){
+  const w=rs.filter(r=>r.fund), y=[0,1,2].map(k=>w.reduce((s,r)=>s+r.fund.y[k],0)), miss=rs.filter(r=>!r.fund).map(r=>'№'+r.num);
+  if(!w.length) return '';
+  return `<div class="fund"><div><div class="fl">Выделено на 2026 год, всего</div><div class="fv">${money(y[0])}</div>
+    ${miss.length?`<div class="fs">без данных: ${miss.join(', ')}</div>`:''}</div>
+    <div class="yrs"><span>2027: <b>${mln(y[1])}</b></span><span>2028: <b>${mln(y[2])}</b></span><span>за 3 года: <b>${mln(y[0]+y[1]+y[2])}</b></span></div></div>`;
+}
+function termBlock(r){ const t=term(r);
+  return `<div class="term ${t.cls}"><div class="tl">Срок действия</div><div class="tv">${t.txt}</div>
+    <div class="ts">${r.issued?'выдано '+r.issued:''}${t.left?(r.issued?' · ':'')+t.left:''}</div></div>`; }
+
+function renderCard(){
+  if(!sel.length){ card.hidden=false;
+    card.innerHTML=`<div class="ctitle">Выберите маршрут</div><div class="csub">Отметьте один или несколько маршрутов в списке или нажмите «Все» у автопарка.</div>`; return; }
+  card.hidden=false;
+  if(sel.length===1){ const r=sel[0], n=DATA[r.ci].routes.length;
+    card.innerHTML=termBlock(r)+fundBlock(r)+`<div class="top"><div class="badge" style="background:${r.color}">№${r.num}</div><div style="min-width:0">
+      <div class="ctitle">${r.from} — ${r.to}${r.loop?' — '+r.from:''}</div><div class="csub">${/^ИП/.test(r.carrier)?r.carrier:'ТОО «'+r.carrier+'»'}${r.loop?' · кольцевой':''}</div></div></div>
+      <div class="facts"><div class="fact"><b>${r.stops}</b><span>остановок</span></div><div class="fact"><b>${r.ri+1} из ${n}</b><span>маршрут парка</span></div></div>
+      <div class="nav"><button class="btn" id="prev" type="button">Предыдущий</button><button class="btn" id="next" type="button">Следующий</button>
+      <button class="btn" id="allc" type="button">Весь автопарк</button></div>`;
+    card.querySelector('#prev').onclick=()=>step(-1); card.querySelector('#next').onclick=()=>step(1);
+    card.querySelector('#allc').onclick=()=>{openC.add(r.ci); setSelection(DATA[r.ci].routes); buildList(document.getElementById('q').value);};
+    return; }
+  const cis=[...new Set(sel.map(r=>r.ci))];
+  const sub=cis.length===1?(DATA[cis[0]].routes.every(isSel)?`Весь автопарк «${DATA[cis[0]].name}»`:`ТОО «${DATA[cis[0]].name}»`):`${cis.length} автопарка`;
+  const stops=sel.reduce((s,r)=>s+r.stops,0);
+  card.innerHTML=`<div><div class="ctitle">Выбрано маршрутов: ${sel.length}</div><div class="csub">${sub} · нажмите номер, чтобы открыть один маршрут</div></div>
+    <div class="chips">${sel.map(r=>`<button class="chip" type="button" data-id="${r.id}" style="background:${r.color}" title="${r.name}">${r.num}</button>`).join('')}</div>
+    <div class="facts"><div class="fact"><b>${stops}</b><span>остановок всего</span></div></div>
+    ${fundSum(sel)}
+    ${sel.length<=12?`<div class="tlist">${sel.map(r=>{const t=term(r);return `<div><b style="color:${r.color}">№${r.num}</b><span class="${t.cls==='bad'?'x':''}">срок ${t.txt}${t.cls==='bad'?' (истёк)':''}${r.fund?' · '+mln(r.fund.y[0]):''}</span></div>`}).join('')}</div>`:''}
+    <div class="nav"><button class="btn" id="clr" type="button">Сбросить выбор</button></div>`;
+  card.querySelectorAll('.chip').forEach(b=>b.onclick=()=>solo(byId(b.dataset.id)));
+  card.querySelector('#clr').onclick=()=>setSelection([],{fly:false});
+}
+function step(d){ if(sel.length!==1) return; const r=sel[0], rs=DATA[r.ci].routes; solo(rs[(r.ri+d+rs.length)%rs.length]); }
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return; if(e.key==='ArrowRight') step(1); if(e.key==='ArrowLeft') step(-1); });
+
+/* ---------- start ---------- */
+function fromHash(){ const m=/^#r-([0-9A-Za-z-]+)$/.exec(location.hash); if(!m) return null;
+  const rs=m[1].split('-').map(byId).filter(Boolean); return rs.length?rs:null; }
+setVB();
+const first=fromHash()||[DATA[0].routes[0]];
+first.forEach(r=>openC.add(r.ci));
+buildList('');
+const ob=list.querySelector(`.carrier[data-ci="${first[0].ci}"]`); if(ob) ob.scrollIntoView({block:'start'});
+setSelection(first,{fly:false});
+vb=aspectFit(bboxOf(first)); setVB();
+addEventListener('hashchange',()=>{const rs=fromHash(); if(rs && rs.map(r=>r.id).join()!==sel.map(r=>r.id).join()) setSelection(rs);});
+addEventListener('resize',()=>{vb=aspectFit(vb); setVB();});
+})();
+</script>
+
+</body></html>
